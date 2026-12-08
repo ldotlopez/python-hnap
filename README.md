@@ -2,14 +2,16 @@
 
 <!-- Code and releases -->
 [![PyPI - Version](https://img.shields.io/pypi/v/hnap?include_prereleases)](https://pypi.org/project/hnap/)
+[![Python versions](https://img.shields.io/pypi/pyversions/hnap)](https://pypi.org/project/hnap/)
 [![GitHub Release](https://img.shields.io/github/v/release/ldotlopez/python-hnap?include_prereleases)](https://github.com/ldotlopez/python-hnap/releases)
+[![License](https://img.shields.io/github/license/ldotlopez/python-hnap)](LICENSE)
 
-[![Build, release and publish](https://github.com/ldotlopez/python-hnap/actions/workflows/build-release-publish.yml/badge.svg)](https://github.com/ldotlopez/python-hnap/actions/workflows/build-release-publish.yml)
-[![CodeQL](https://github.com/ldotlopez/python-hnap/actions/workflows/codeql-analysis.yml/badge.svg)](https://github.com/ldotlopez/python-hnap/actions/workflows/codeql-analysis.yml)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/ambv/black)
+[![CI](https://github.com/ldotlopez/python-hnap/actions/workflows/ci.yml/badge.svg)](https://github.com/ldotlopez/python-hnap/actions/workflows/ci.yml)
+[![Release](https://github.com/ldotlopez/python-hnap/actions/workflows/release.yml/badge.svg)](https://github.com/ldotlopez/python-hnap/actions/workflows/release.yml)
+[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
 <!-- Sponsors -->
-<a href="https://www.buymeacoffee.com/zepolson" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 30px !important;width: 105px !important;" ></a>
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-zepolson-FFDD00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/zepolson)
 
 Generic HNAP client and specialized clients for motion sensors, sirens,
 routers, water detectors and more.

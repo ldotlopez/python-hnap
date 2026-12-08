@@ -1,14 +1,8 @@
 # https://packaging.python.org/tutorials/packaging-projects/
 
 [build-system]
-requires = [
-    "setuptools>=42",
-    "wheel"
-]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
-
-[bdist_wheel]
-universal = 1
 
 [project]
 name = "hnap"
@@ -16,7 +10,6 @@ version = "2.0.0rc0"
 dependencies = [
     "aiohttp>=3.10.0",
     "xmltodict>=0.12.0",
-    "importlib-metadata; python_version >= '3.11'",
 ]
 authors = [
   { name="Luis Lopez", email="luis@cuarentaydos.com" },
@@ -24,15 +17,26 @@ authors = [
 description = "Python clients for HNAP devices"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+keywords = ["hnap", "d-link", "iot", "siren", "motion-sensor", "water-detector", "router"]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "Development Status :: 4 - Beta",
+    "Framework :: AsyncIO",
+    "Intended Audience :: Developers",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Home Automation",
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/ldotlopez/python-hnap"
-"Bug Tracker" = "https://github.com/ldotlopez/python-hnap/issues"
+"Homepage" = "https://pypi.org/project/hnap/"
+"Repository" = "https://github.com/ldotlopez/python-hnap"
+"Issues" = "https://github.com/ldotlopez/python-hnap/issues"
 
 [project.scripts]
 hnap = "hnap.cli:main"
