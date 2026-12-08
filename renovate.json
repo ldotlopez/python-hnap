@@ -4,6 +4,10 @@
     "config:recommended"
   ],
   "platformAutomerge": true,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true
+  },
   "vulnerabilityAlerts": {
     "automerge": true
   },
