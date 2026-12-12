@@ -106,6 +106,34 @@ class SessionReauthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fake.logins, 1)
         self.assertEqual(len(fake.calls), 2)
 
+    async def test_recovery_is_logged_without_the_password(self):
+        siren = Siren(self.config, http_client=AsyncMock())
+        client = siren.soap_client
+        client._authenticated = time.monotonic()
+        responses = [
+            envelope("GetSirenAlarmSettings", "ERROR"),
+            envelope("GetSirenAlarmSettings", "OK", IsSounding="false"),
+        ]
+
+        async def login():
+            client._authenticated = time.monotonic()
+
+        with (
+            patch.object(client, "_login", side_effect=login),
+            patch.object(
+                client, "call_raw", side_effect=lambda *a, **k: responses.pop(0)
+            ),
+            self.assertLogs("hnap", level="DEBUG") as logs,
+        ):
+            await siren.is_playing()
+
+        output = "\n".join(logs.output)
+        self.assertIn("device.local: device rejected GetSirenAlarmSettings", output)
+        self.assertIn("session rejected during is_playing", output)
+        self.assertIn("device.local: logging in as admin", output)
+        self.assertIn("device.local: logged in", output)
+        self.assertNotIn("secret", output)
+
     async def test_action_recovers_after_one_rejection(self):
         siren, fake = self.make_siren(
             [

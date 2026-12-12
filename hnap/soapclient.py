@@ -161,7 +161,8 @@ class SoapClient:
             response_text = await response.text()
         if response.status != 200:
             raise MethodCallError(
-                f"Invalid status code: {response.status}", response.status
+                f"{method} failed with HTTP status {response.status}",
+                response.status,
             )
         return response_text
 
@@ -174,7 +175,19 @@ class SoapClient:
             ]
             if result.lower() == "error" and method != self.HNAP_LOGIN_METHOD:
                 if generation == self._auth_generation:
+                    _LOGGER.debug(
+                        "%s: device rejected %s (ERROR); login invalidated",
+                        self._hostname,
+                        method,
+                    )
                     self.invalidate_authentication()
+                else:
+                    _LOGGER.debug(
+                        "%s: ignoring late rejection of %s sent before the "
+                        "current login",
+                        self._hostname,
+                        method,
+                    )
                 raise SessionRejectedError(f"{method} returned {result}")
             if result.lower() not in ("ok", "success"):
                 raise MethodCallError(f"{method} returned {result}")
@@ -185,11 +198,15 @@ class SoapClient:
     async def authenticate(self, force=False):
         async with self._auth_lock:
             if await self.is_authenticated() and not force:
-                _LOGGER.debug("Client already authenticated")
+                _LOGGER.debug("%s: already logged in", self._hostname)
                 return
             self._authenticated = 0
+            _LOGGER.debug(
+                "%s: logging in as %s", self._hostname, self.HNAP_AUTH["username"]
+            )
             await self._login()
             self._auth_generation += 1
+            _LOGGER.debug("%s: logged in", self._hostname)
 
     def invalidate_authentication(self):
         """Forget the current login; the next protected call logs in again."""
@@ -256,14 +273,23 @@ class SoapClient:
             values = []
             for value_type, value in data.items():
                 if value_type != "string":
-                    _LOGGER.warning("Unknown type class: (%s, %s)", value_type, value)
+                    _LOGGER.warning(
+                        "%s: skipping unexpected %r entry in device settings: %r",
+                        self._hostname,
+                        value_type,
+                        value,
+                    )
                     continue
                 if isinstance(value, str):
                     values.append(value)
                 elif isinstance(value, list):
                     values.extend(value)
                 else:
-                    _LOGGER.error("Unknown value instance: (%r)", value)
+                    _LOGGER.warning(
+                        "%s: skipping unexpected value in device settings: %r",
+                        self._hostname,
+                        value,
+                    )
             return values
 
         info = dict(await self.call("GetDeviceSettings", **kwargs))

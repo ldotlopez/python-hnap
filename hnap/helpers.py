@@ -18,6 +18,9 @@
 
 import contextvars
 import functools
+import logging
+
+_LOGGER = logging.getLogger(__name__)
 
 # Set while an auth_required call is running, so nested decorated calls
 # (e.g. Siren.is_playing -> Device.call) neither re-check auth nor retry.
@@ -48,6 +51,12 @@ def auth_required(fn):
             try:
                 return await fn(access, *args, **kwargs)
             except SessionRejectedError:
+                _LOGGER.debug(
+                    "%s: session rejected during %s; logging in again and "
+                    "retrying once",
+                    access.config.hostname,
+                    fn.__name__,
+                )
                 # The client already invalidated itself; a non-forced login
                 # lets concurrent callers share one re-login.
                 await access.authenticate()
