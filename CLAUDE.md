@@ -20,6 +20,7 @@
 - `hnap/config.py` defines immutable `DeviceConfig` connection settings. It is the single connection-settings input to device construction and `SoapClient`.
 - `hnap/helpers.py` contains the `auth_required` decorator used by protected device and client operations to authenticate an expired or unauthenticated session before proceeding.
 - `hnap/cli.py` is the command-line entry point: it can display device/action information or invoke a raw SOAP action. `hnap/__main__.py` enables `python -m hnap`; the installed `hnap` command is declared in `pyproject.toml`.
+- `hnap/inspect.py` is a separate entry point (`python -m hnap.inspect HOST`) that builds a shareable JSON report from a device we do not own, to add new device types. It calls only read-only actions (`Get*`/`Is*`), never others, and redacts secrets, MAC suffixes, public IPs and the hostname unless `--no-redact`. Keep its pure helpers (`parse_response`, `plan_actions`, `redact`) free of I/O; `collect()` takes a `SoapClient` so tests pass a fake. Do not import it from `hnap/__init__.py` (it would trigger a runpy warning under `-m`).
 - `hnap/const.py` centralizes default module ID, port, timeout, session lifetime, and username. The package exports its public client, device classes, and exceptions from `hnap/__init__.py`.
 
 ## Conventions specific to this project

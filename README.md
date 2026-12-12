@@ -125,6 +125,33 @@ repeated `--param NAME VALUE` arguments. Add `-v` before the subcommand
 (`hnap -v --hostname ... inspect`) to print the debug log described in
 [Logging](#logging).
 
+### Report an unsupported device
+
+`python -m hnap.inspect` collects what is needed to add support for a new
+device type, as a JSON report you can attach to an issue:
+
+```console
+python -m hnap.inspect 192.0.2.10 -o report.json
+python -m hnap.inspect 192.0.2.10 --username admin --pin 123456 -o report.json
+```
+
+The password (often the PIN printed on the device label) can also be given in
+`HNAP_PASSWORD`; otherwise it is asked for. The tool:
+
+- asks for `GetDeviceSettings` without logging in (what discovery sees), then
+  logs in and reads
+  `GetDeviceSettings` and each module's `GetModuleSOAPActions`;
+- calls every **read-only** action the device lists (names starting with `Get`
+  or `Is`), first with the module ID and then without parameters. Other
+  actions (`Set*`, `Reboot`, …) are listed but never called, so nothing on the
+  device changes;
+- redacts the report: values of secret-looking fields (passwords, keys, PIN,
+  SSID, serial, user names), the last three octets of MAC addresses, public IP
+  addresses and the hostname you passed. Review it before sharing anyway.
+  `--no-redact` keeps everything, for your own use only.
+
+Progress goes to stderr; the report goes to stdout unless `-o` is given.
+
 **Useful links**
 
   * [Product page](https://eu.dlink.com/es/es/products/dch-s220-mydlink-home-siren)
