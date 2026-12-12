@@ -73,6 +73,30 @@ class SessionReauthTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(await siren.soap_client.is_authenticated())
 
+    async def test_login_challenge_reply_is_session_rejected(self):
+        # DCS-935L answers any call with a login challenge after dropping
+        # the session (seen right after boot).
+        challenge = envelope("Login", "OK", Challenge="c", Cookie="k", PublicKey="p")
+        siren, fake = self.make_siren(
+            [
+                challenge,
+                envelope("GetSirenAlarmSettings", "OK", IsSounding="true"),
+            ]
+        )
+
+        self.assertTrue(await siren.is_playing())
+
+        self.assertEqual(fake.logins, 1)
+        self.assertEqual(len(fake.calls), 2)
+
+    async def test_login_challenge_invalidates_auth(self):
+        siren, _ = self.make_siren([envelope("Login", "OK", Challenge="c")])
+
+        with self.assertRaises(SessionRejectedError):
+            await siren.soap_client.call("GetSirenAlarmSettings")
+
+        self.assertFalse(await siren.soap_client.is_authenticated())
+
     async def test_session_rejected_is_a_method_call_error(self):
         self.assertTrue(issubclass(SessionRejectedError, MethodCallError))
 

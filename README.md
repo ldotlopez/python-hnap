@@ -71,7 +71,8 @@ even if its response was lost.
 ### Session re-authentication
 
 Devices forget their HNAP login when they reboot. When an authenticated call
-returns `ERROR`, the client raises `SessionRejectedError` (a `MethodCallError`)
+returns `ERROR`, or the device answers it with a login challenge instead (as a
+DCS-935L camera does), the client raises `SessionRejectedError` (a `MethodCallError`)
 internally, logs in again and retries the call once. This applies to reads and
 actions alike: the device answered and refused the request, so it did not run.
 If the device still rejects it, `SessionRejectedError` reaches the caller and
@@ -87,7 +88,15 @@ existing session via `http_client`; caller-supplied sessions remain
 caller-owned and are not closed by the SOAP client or device.
 
 Device operations such as `is_playing()`, `play()`, `beep()`, and
-`get_clients()` must be awaited. Cached device information is retrieved with
+`get_clients()` must be awaited. `await device.get_serial_number()` returns the
+serial number from `GetDeviceSettings2`, or `None` when the device lacks it or
+reports a placeholder such as `"0"`.
+
+`Camera` builds media URLs from the device config (credentials are URL-escaped;
+verified on a DCS-935L): `stream_url` is the RTSP H.264 stream
+(`rtsp://…:554/play1.sdp`), `mjpeg_url` the HTTP MJPEG stream and
+`picture_url` a JPEG snapshot. `http_base_url` has no credentials, for clients
+that send HTTP basic auth themselves. Cached device information is retrieved with
 `await device.get_info()`.
 
 ## Logging
@@ -156,6 +165,10 @@ The password (often the PIN printed on the device label) can also be given in
   `--no-redact` keeps everything, for your own use only.
 
 Progress goes to stderr; the report goes to stdout unless `-o` is given.
+
+Run it once the device has fully started: some devices (a DCS-935L camera, for
+example) answer HNAP about two minutes before their other services, and calls
+made earlier come back as unexpected responses.
 
 **Useful links**
 

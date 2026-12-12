@@ -6,6 +6,7 @@ from hnap import AuthenticationError
 from hnap.inspect import (
     REDACTED,
     collect,
+    element_names,
     parse_response,
     plan_actions,
     redact,
@@ -91,6 +92,13 @@ class PureHelperTests(unittest.TestCase):
         self.assertEqual(value, "OK")
         self.assertEqual(content["IsWater"], "true")
         self.assertNotIn("@xmlns", content)
+
+    def test_element_names_describe_unexpected_replies(self):
+        body = envelope("Other", "<Fault>x</Fault>")
+        self.assertEqual(
+            element_names(body),
+            ["soap:Envelope", "soap:Body", "OtherResponse", "Fault"],
+        )
 
     def test_string_list_flattens_hnap_lists(self):
         self.assertEqual(string_list({"string": ["a", "b"]}), ["a", "b"])
@@ -210,7 +218,9 @@ class CollectTests(unittest.IsolatedAsyncioTestCase):
         report = (await collect(client, pause=no_pause)).to_dict()
 
         self.assertEqual(list(report["actions"]), ["GetA", "GetB", "GetC"])
-        self.assertEqual(report["not_called"], ["GetD", "GetWaterDetectorState"])
+        self.assertEqual(report["not_called"], ["GetD"])
+        # Not listed by the device, so never called (DCS-935L answers HTTP 400).
+        self.assertNotIn("GetModuleSOAPActions", {m for m, _ in client.calls})
 
 
 if __name__ == "__main__":

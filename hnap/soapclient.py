@@ -194,34 +194,46 @@ class SoapClient:
         )
         return response_text, response.status
 
+    def _reject_session(self, method, generation, reason):
+        """Invalidate the login a rejected call was sent under, then raise."""
+        if generation == self._auth_generation:
+            _LOGGER.debug(
+                "%s: device rejected %s (%s); login invalidated",
+                self._hostname,
+                method,
+                reason,
+            )
+            self.invalidate_authentication()
+        else:
+            _LOGGER.debug(
+                "%s: ignoring late rejection of %s sent before the current login",
+                self._hostname,
+                method,
+            )
+        raise SessionRejectedError(f"{method} returned {reason}")
+
     async def call(self, method, **parameters):
         generation = self._auth_generation
         parsed = xmltodict.parse(await self.call_raw(method, **parameters))
+        is_login = method == self.HNAP_LOGIN_METHOD
         try:
-            result = parsed["soap:Envelope"]["soap:Body"][f"{method}Response"][
-                f"{method}Result"
-            ]
-            if result.lower() == "error" and method != self.HNAP_LOGIN_METHOD:
-                if generation == self._auth_generation:
-                    _LOGGER.debug(
-                        "%s: device rejected %s (ERROR); login invalidated",
-                        self._hostname,
-                        method,
-                    )
-                    self.invalidate_authentication()
-                else:
-                    _LOGGER.debug(
-                        "%s: ignoring late rejection of %s sent before the "
-                        "current login",
-                        self._hostname,
-                        method,
-                    )
-                raise SessionRejectedError(f"{method} returned {result}")
+            body = parsed["soap:Envelope"]["soap:Body"]
+            if (
+                not is_login
+                and f"{method}Response" not in body
+                and f"{self.HNAP_LOGIN_METHOD}Response" in body
+            ):
+                # Some devices (e.g. DCS-935L) answer any call with a fresh
+                # login challenge once they have dropped the session.
+                self._reject_session(method, generation, "a login challenge")
+            result = body[f"{method}Response"][f"{method}Result"]
+            if result.lower() == "error" and not is_login:
+                self._reject_session(method, generation, result)
             if result.lower() not in ("ok", "success"):
                 raise MethodCallError(f"{method} returned {result}")
-        except KeyError:
+        except (KeyError, TypeError):
             raise MethodCallError(f"Missing {method}Result key") from None
-        return parsed["soap:Envelope"]["soap:Body"][f"{method}Response"]
+        return body[f"{method}Response"]
 
     async def authenticate(self, force=False):
         async with self._auth_lock:

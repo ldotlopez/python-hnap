@@ -18,6 +18,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
+from urllib.parse import quote
 
 import aiohttp
 
@@ -83,6 +84,21 @@ class Device:
         return await self.soap_client.authenticate(force=force)
 
     @auth_required
+    async def get_serial_number(self) -> str | None:
+        """Return the serial number from GetDeviceSettings2, if the device has it.
+
+        Devices without the action (or that refuse it), and placeholder values
+        such as "0", return None, so callers can treat it as optional.
+        """
+        try:
+            response = await self.soap_client.call("GetDeviceSettings2")
+        except MethodCallError:
+            return None
+        serial = (response.get("SerialNumber") or "").strip()
+        # Some devices (DCH-S220, DCS-935L) report a placeholder "0".
+        return serial if serial.strip("0") else None
+
+    @auth_required
     async def reboot(self):
         """Restart the device with the HNAP Reboot action.
 
@@ -112,24 +128,45 @@ class Camera(Device):
     MODULE_TYPE = "Camera"
     DEVICE_TYPE = DeviceType.CAMERA
     DEFAULT_SCHEMA = "http://"
+    DEFAULT_RTSP_PORT = 554
     DEFAULT_STREAM_PATH = "/play1.sdp"
+    DEFAULT_MJPEG_PATH = "/video/mjpg.cgi"
     DEFAULT_PICTURE_PATH = "/image/jpeg.cgi"
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._base_url = (
-            self.DEFAULT_SCHEMA
-            + f"{self.soap_client.username.lower()}:{self.soap_client.password}@"
-            + f"{self.soap_client.hostname}:{self.soap_client.port}"
-        )
+    @property
+    def _credentials(self):
+        username = quote(self.soap_client.username.lower(), safe="")
+        password = quote(self.soap_client.password, safe="")
+        return f"{username}:{password}@"
+
+    @property
+    def http_base_url(self):
+        """Camera web server URL without credentials (use HTTP basic auth)."""
+        return f"http://{self.soap_client.hostname}:{self.soap_client.port}"
 
     @property
     def stream_url(self):
-        return f"{self._base_url}{self.DEFAULT_STREAM_PATH}"
+        """RTSP H.264 stream (DCS-935L: 1280x720 with AAC audio)."""
+        return (
+            f"rtsp://{self._credentials}{self.soap_client.hostname}:"
+            f"{self.DEFAULT_RTSP_PORT}{self.DEFAULT_STREAM_PATH}"
+        )
+
+    @property
+    def mjpeg_url(self):
+        """HTTP MJPEG stream, with credentials in the URL."""
+        return (
+            f"{self.DEFAULT_SCHEMA}{self._credentials}{self.soap_client.hostname}:"
+            f"{self.soap_client.port}{self.DEFAULT_MJPEG_PATH}"
+        )
 
     @property
     def picture_url(self):
-        return f"{self._base_url}{self.DEFAULT_PICTURE_PATH}"
+        """HTTP JPEG snapshot, with credentials in the URL."""
+        return (
+            f"{self.DEFAULT_SCHEMA}{self._credentials}{self.soap_client.hostname}:"
+            f"{self.soap_client.port}{self.DEFAULT_PICTURE_PATH}"
+        )
 
 
 class Motion(Device):

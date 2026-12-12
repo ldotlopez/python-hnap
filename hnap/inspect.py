@@ -156,6 +156,12 @@ def parse_response(method: str, body: str) -> tuple[str | None, Any]:
     return (result if isinstance(result, str) else None), content
 
 
+def element_names(body: str, limit: int = 8) -> list[str]:
+    """First distinct XML element names of a reply, to describe its shape."""
+    names = dict.fromkeys(re.findall(r"<([A-Za-z_][\w:.-]*)", body))
+    return list(names)[:limit]
+
+
 def string_list(value: Any) -> list[str]:
     """Flatten HNAP lists such as ``{"string": [...]}`` or ``{"Action": ...}``."""
     if value is None:
@@ -275,10 +281,13 @@ class _Collector:
             return Attempt(params=params, error=_describe(err))
         try:
             result, response = parse_response(method, body)
-        except Exception as err:  # malformed XML: keep going, note it
+        except Exception as err:  # unexpected reply: keep going, note its shape
             return Attempt(
                 params=params,
-                error=f"unparsable response ({len(body)} bytes): {_describe(err)}",
+                error=(
+                    f"unexpected response ({len(body)} bytes, elements: "
+                    f"{', '.join(element_names(body)) or 'none'}): {_describe(err)}"
+                ),
             )
         return Attempt(params=params, result=result, response=response)
 
@@ -372,7 +381,13 @@ async def _read_device_settings(
 
     modules: dict[str, Any] = {}
     module_actions: dict[str, list[str]] = {}
-    for index in range(1, max(1, len(module_types)) + 1):
+    # Some devices (e.g. DCS-935L) do not list it and answer HTTP 400.
+    module_ids = (
+        range(1, max(1, len(module_types)) + 1)
+        if "GetModuleSOAPActions" in device_actions
+        else ()
+    )
+    for index in module_ids:
         module_id = str(index)
         progress(f"Reading GetModuleSOAPActions for module {module_id}")
         attempt = await collector.call("GetModuleSOAPActions", ModuleID=module_id)
