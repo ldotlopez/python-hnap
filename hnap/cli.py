@@ -41,6 +41,12 @@ def _positive_seconds(value):
 def _create_parser():
     parser = argparse.ArgumentParser()
     parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="Log HNAP requests, logins and retries (debug level)",
+    )
+    parser.add_argument(
         "--hostname",
         required=True,
         metavar="hostname",
@@ -91,11 +97,15 @@ def _create_parser():
     return parser
 
 
-async def _main():
+def _configure_logging(verbose):
     logging.basicConfig()
-    logging.getLogger("hnap").setLevel(logging.DEBUG)
+    if verbose:
+        logging.getLogger("hnap").setLevel(logging.DEBUG)
 
+
+async def _main():
     args = _create_parser().parse_args()
+    _configure_logging(args.verbose)
 
     config = DeviceConfig(
         hostname=args.hostname,

@@ -142,11 +142,9 @@ class SoapClient:
         return f"{auth.upper()} {timestamp}"
 
     async def call_raw(self, method, **parameters):
-        http_client = await self.start()
         soap_action = f'"{self.HNAP1_XMLNS}{method}"'
-        async with http_client.request(
-            self.HNAP_METHOD,
-            self.HNAP_AUTH["url"],
+        response_text, status = await self._send(
+            method,
             headers={
                 "Content-Type": "text/xml; charset=utf-8",
                 "SOAPAction": soap_action,
@@ -156,15 +154,45 @@ class SoapClient:
                 "Cookie": f"uid={self.HNAP_AUTH['cookie']}",
             },
             data=self._build_method_envelope(method, **parameters),
-            timeout=self._request_timeout,
-        ) as response:
-            response_text = await response.text()
-        if response.status != 200:
-            raise MethodCallError(
-                f"{method} failed with HTTP status {response.status}",
-                response.status,
-            )
+        )
+        if status != 200:
+            raise MethodCallError(f"{method} failed with HTTP status {status}", status)
         return response_text
+
+    async def _send(self, label, *, headers, data):
+        """POST one HNAP request and trace it; return (body, HTTP status).
+
+        Only the label, status and timing are logged, never headers or bodies:
+        they carry login secrets.
+        """
+        http_client = await self.start()
+        started = time.monotonic()
+        try:
+            async with http_client.request(
+                self.HNAP_METHOD,
+                self.HNAP_AUTH["url"],
+                headers=headers,
+                data=data,
+                timeout=self._request_timeout,
+            ) as response:
+                response_text = await response.text()
+        except (aiohttp.ClientError, TimeoutError, OSError) as err:
+            _LOGGER.debug(
+                "%s: %s failed after %.2f s: %s",
+                self._hostname,
+                label,
+                time.monotonic() - started,
+                str(err) or type(err).__name__,
+            )
+            raise
+        _LOGGER.debug(
+            "%s: %s -> HTTP %s in %.2f s",
+            self._hostname,
+            label,
+            response.status,
+            time.monotonic() - started,
+        )
+        return response_text, response.status
 
     async def call(self, method, **parameters):
         generation = self._auth_generation
@@ -213,10 +241,12 @@ class SoapClient:
         self._authenticated = 0
 
     async def _login(self):
-        http_client = await self.start()
-        async with http_client.request(
-            self.HNAP_METHOD,
-            self.HNAP_AUTH["url"],
+        response_text, status = await self._send(
+            f"{self.HNAP_LOGIN_METHOD} (challenge)",
+            headers={
+                "Content-Type": "text/xml; charset=utf-8",
+                "SOAPAction": f'"{self.HNAP1_XMLNS}{self.HNAP_LOGIN_METHOD}"',
+            },
             data=self._build_method_envelope(
                 self.HNAP_LOGIN_METHOD,
                 Action="request",
@@ -224,16 +254,10 @@ class SoapClient:
                 LoginPassword="",
                 Captcha="",
             ),
-            headers={
-                "Content-Type": "text/xml; charset=utf-8",
-                "SOAPAction": f'"{self.HNAP1_XMLNS}{self.HNAP_LOGIN_METHOD}"',
-            },
-            timeout=self._request_timeout,
-        ) as response:
-            response_text = await response.text()
-        if response.status != 200:
+        )
+        if status != 200:
             raise AuthenticationError(
-                f"Invalid response while login: {response.status} ({response_text})"
+                f"Login challenge failed with HTTP status {status}"
             )
 
         self._save_login_result(response_text)

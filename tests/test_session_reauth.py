@@ -196,6 +196,7 @@ class SessionReauthTests(unittest.IsolatedAsyncioTestCase):
         with (
             patch.object(client, "_login", side_effect=login),
             patch.object(client, "call_raw", side_effect=call_raw),
+            self.assertLogs("hnap", level="DEBUG") as logs,
         ):
             action = asyncio.create_task(siren.stop())
             await late_sent.wait()
@@ -206,6 +207,10 @@ class SessionReauthTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(logins, 1)
         self.assertTrue(await client.is_authenticated())
+        self.assertIn(
+            "device.local: ignoring late rejection of SetAlarmDismissed",
+            "\n".join(logs.output),
+        )
 
     async def test_reboot_forgets_login(self):
         siren, fake = self.make_siren(

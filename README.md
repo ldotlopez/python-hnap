@@ -85,6 +85,28 @@ Device operations such as `is_playing()`, `play()`, `beep()`, and
 `get_clients()` must be awaited. Cached device information is retrieved with
 `await device.get_info()`.
 
+## Logging
+
+The library logs through the standard `logging` module under the `hnap`
+logger and never configures handlers itself. Every message starts with the
+device hostname.
+
+- `DEBUG`: each request (method, HTTP status and duration), transport
+  failures, logins, rejected sessions and the retry after a new login.
+  Request and response bodies, passwords and login keys are never logged.
+- `WARNING`: unexpected data in a device response that was skipped.
+
+Errors are raised as exceptions (`AuthenticationError`, `MethodCallError`,
+`SessionRejectedError`, or `aiohttp`/`TimeoutError` transport errors) rather
+than logged, so the caller decides how to report them. To see the trace:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO)
+logging.getLogger("hnap").setLevel(logging.DEBUG)
+```
+
 ## Command-line interface
 
 The `hnap` command requires a hostname and password (or `HNAP_PASSWORD`) and
@@ -99,7 +121,9 @@ hnap --hostname 192.0.2.10 --password secret call GetDeviceSettings --param Modu
 `inspect` reports the device's module types and settings. `monitor` calls
 `IsDeviceReady` immediately and repeats every 30 seconds by default; use
 `--seconds` to change the interval. `call` invokes a raw SOAP action and accepts
-repeated `--param NAME VALUE` arguments.
+repeated `--param NAME VALUE` arguments. Add `-v` before the subcommand
+(`hnap -v --hostname ... inspect`) to print the debug log described in
+[Logging](#logging).
 
 **Useful links**
 
