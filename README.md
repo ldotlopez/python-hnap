@@ -31,11 +31,16 @@ async def main():
     siren = await DeviceFactory(DeviceType.SIREN, config=config)
 
     async with siren:
-        settings = await siren.call("GetSirenAlarmSettings")
-        print(settings)
+        settings = await siren.get_settings()
+        print(settings.is_sounding, settings.default_sound, settings.volume)
 
 asyncio.run(main())
 ```
+
+`Siren.get_settings()` returns a frozen `SirenSettings` from one
+`GetSirenAlarmSettings` request: `is_sounding`, `enabled`, and the defaults
+configured on the device (`default_sound`, `volume` 0-100, `duration` in
+seconds, `supported_sounds`). Values the device omits are `None`.
 
 To use your own `aiohttp.ClientSession`, pass it to `SoapClient`. The session
 remains caller-owned and is closed by its context manager:

@@ -25,6 +25,7 @@ from .devices import (
     Motion,
     Router,
     Siren,
+    SirenSettings,
     SirenSound,
     Water,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "Router",
     "SessionRejectedError",
     "Siren",
+    "SirenSettings",
     "SirenSound",
     "SoapClient",
     "Water",

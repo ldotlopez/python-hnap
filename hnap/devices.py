@@ -15,6 +15,7 @@
 # along with this program; if not, write to the Free Software Foundation,
 # Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 
+from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 
@@ -196,14 +197,66 @@ class SirenSound(Enum):
         return getattr(cls, value)
 
 
+def _int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _sound_or_none(value):
+    try:
+        return SirenSound(int(value))
+    except (TypeError, ValueError):
+        return None
+
+
+@dataclass(frozen=True)
+class SirenSettings:
+    """State and configured defaults from ``GetSirenAlarmSettings``.
+
+    ``default_sound``, ``volume`` (0-100) and ``duration`` (seconds) are what
+    the device is configured to play; ``None`` when the device omits them.
+    """
+
+    is_sounding: bool
+    enabled: bool
+    default_sound: SirenSound | None
+    volume: int | None
+    duration: int | None
+    supported_sounds: tuple[SirenSound, ...]
+
+    @classmethod
+    def from_response(cls, response):
+        supported = (response.get("SupportedSound") or {}).get("int", [])
+        if not isinstance(supported, list):
+            supported = [supported]
+        return cls(
+            is_sounding=response.get("IsSounding") == "true",
+            enabled=response.get("OPStatus", "true") == "true",
+            default_sound=_sound_or_none(response.get("DefaultSound")),
+            volume=_int_or_none(response.get("Volume")),
+            duration=_int_or_none(response.get("Duration")),
+            supported_sounds=tuple(
+                sound
+                for sound in (_sound_or_none(value) for value in supported)
+                if sound is not None
+            ),
+        )
+
+
 class Siren(Device):
     MODULE_TYPE = "Audio Renderer"
     DEVICE_TYPE = DeviceType.SIREN
 
     @auth_required
+    async def get_settings(self) -> SirenSettings:
+        """Read sounding state and configured defaults in one request."""
+        return SirenSettings.from_response(await self.call("GetSirenAlarmSettings"))
+
+    @auth_required
     async def is_playing(self):
-        response = await self.call("GetSirenAlarmSettings")
-        return response["IsSounding"] == "true"
+        return (await self.get_settings()).is_sounding
 
     @auth_required
     async def play(self, sound=SirenSound.EMERGENCY, volume=100, duration=60):
