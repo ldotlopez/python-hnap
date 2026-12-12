@@ -63,6 +63,17 @@ needs it; you do not need to call `authenticate()` first. Operations are not
 retried after transport errors because the device may have completed an action
 even if its response was lost.
 
+### Session re-authentication
+
+Devices forget their HNAP login when they reboot. When an authenticated call
+returns `ERROR`, the client raises `SessionRejectedError` (a `MethodCallError`)
+internally, logs in again and retries the call once. This applies to reads and
+actions alike: the device answered and refused the request, so it did not run.
+If the device still rejects it, `SessionRejectedError` reaches the caller and
+the next protected call logs in again. Concurrent callers share a single login.
+A session passed as `http_client` is never closed by HNAP, including during
+re-authentication.
+
 `SoapClient` creates an `aiohttp.ClientSession` when `await client.start()` is
 called, when the client or device is entered as an async context manager, or
 before its first network request. Sessions created by HNAP are closed by

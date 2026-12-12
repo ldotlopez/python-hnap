@@ -70,6 +70,7 @@ class Device:
             self._info = await self.soap_client.device_info()
         return self._info
 
+    @auth_required
     async def call(self, *args, **kwargs):
         kwargs["ModuleID"] = self.module_id
         return await self.soap_client.call(*args, **kwargs)
@@ -77,8 +78,19 @@ class Device:
     async def is_authenticated(self):
         return await self.soap_client.is_authenticated()
 
-    async def authenticate(self):
-        return await self.soap_client.authenticate()
+    async def authenticate(self, force: bool = False):
+        return await self.soap_client.authenticate(force=force)
+
+    @auth_required
+    async def reboot(self):
+        """Restart the device with the HNAP Reboot action.
+
+        The device forgets its login when it restarts, so the next protected
+        call logs in again instead of being rejected first.
+        """
+        response = await self.soap_client.call("Reboot")
+        self.soap_client.invalidate_authentication()
+        return response
 
     @property
     def http_client(self):

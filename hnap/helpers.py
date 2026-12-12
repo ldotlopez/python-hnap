@@ -16,15 +16,43 @@
 # Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301,
 # USA.
 
+import contextvars
 import functools
+
+# Set while an auth_required call is running, so nested decorated calls
+# (e.g. Siren.is_playing -> Device.call) neither re-check auth nor retry.
+_inside_auth_required: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "hnap_inside_auth_required", default=False
+)
 
 
 def auth_required(fn):
+    """Authenticate before the call; re-login and retry once if rejected.
+
+    A rejected session (SessionRejectedError) means the device answered and
+    refused the request, so it did not run: retrying after a new login is not
+    a transport retry.
+    """
+
     @functools.wraps(fn)
     async def _wrap(access, *args, **kwargs):
-        if not await access.is_authenticated():
-            await access.authenticate()
+        if _inside_auth_required.get():
+            return await fn(access, *args, **kwargs)
 
-        return await fn(access, *args, **kwargs)
+        from .soapclient import SessionRejectedError
+
+        token = _inside_auth_required.set(True)
+        try:
+            if not await access.is_authenticated():
+                await access.authenticate()
+            try:
+                return await fn(access, *args, **kwargs)
+            except SessionRejectedError:
+                # The client already invalidated itself; a non-forced login
+                # lets concurrent callers share one re-login.
+                await access.authenticate()
+                return await fn(access, *args, **kwargs)
+        finally:
+            _inside_auth_required.reset(token)
 
     return _wrap

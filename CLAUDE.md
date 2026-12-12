@@ -25,7 +25,7 @@
 ## Conventions specific to this project
 
 - Keep protocol concerns in `SoapClient` and device-specific behavior in `Device` subclasses; use the shared `call` path rather than duplicating HTTP/SOAP handling in a device class.
-- Use `auth_required` for operations that require an authenticated device session. `SoapClient` tracks authentication lifetime and owns the login exchange.
+- Use `auth_required` for operations that require an authenticated device session. `SoapClient` tracks authentication lifetime and owns the login exchange (serialized by a lock). When the device answers `ERROR` to an authenticated call, `SoapClient.call` invalidates the login and raises `SessionRejectedError`; the outermost `auth_required` call logs in again and retries once (nested decorated calls pass through). This is not a transport retry: the device refused the request.
 - Prefer an explicit `DeviceType` when known to avoid a discovery request. Use `None` only when device-type discovery is intended. Device actions are not automatically retried after transport loss because their completion may be ambiguous.
 - Device SOAP operations use HNAP action names and response keys as provided by the device. When changing these, preserve the expected response/result handling and verify against device behavior where possible.
 - Use the existing Black formatting and isort's Black profile; the pre-commit configuration is the source of truth for these checks.

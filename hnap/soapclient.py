@@ -15,6 +15,7 @@
 # along with this program; if not, write to the Free Software Foundation,
 # Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
 
+import asyncio
 import hashlib
 import hmac
 import logging
@@ -74,6 +75,10 @@ class SoapClient:
         self.HNAP_AUTH["username"] = config.username
         self.HNAP_AUTH["password"] = config.password
         self._authenticated = 0
+        self._auth_lock = asyncio.Lock()
+        # Bumped on every completed login, so a late rejection of a request
+        # sent under an older login does not invalidate a newer one.
+        self._auth_generation = 0
 
     @property
     def hostname(self):
@@ -161,11 +166,16 @@ class SoapClient:
         return response_text
 
     async def call(self, method, **parameters):
+        generation = self._auth_generation
         parsed = xmltodict.parse(await self.call_raw(method, **parameters))
         try:
             result = parsed["soap:Envelope"]["soap:Body"][f"{method}Response"][
                 f"{method}Result"
             ]
+            if result.lower() == "error" and method != self.HNAP_LOGIN_METHOD:
+                if generation == self._auth_generation:
+                    self.invalidate_authentication()
+                raise SessionRejectedError(f"{method} returned {result}")
             if result.lower() not in ("ok", "success"):
                 raise MethodCallError(f"{method} returned {result}")
         except KeyError:
@@ -173,10 +183,19 @@ class SoapClient:
         return parsed["soap:Envelope"]["soap:Body"][f"{method}Response"]
 
     async def authenticate(self, force=False):
-        if await self.is_authenticated() and not force:
-            _LOGGER.debug("Client already authenticated")
-            return
+        async with self._auth_lock:
+            if await self.is_authenticated() and not force:
+                _LOGGER.debug("Client already authenticated")
+                return
+            self._authenticated = 0
+            await self._login()
+            self._auth_generation += 1
 
+    def invalidate_authentication(self):
+        """Forget the current login; the next protected call logs in again."""
+        self._authenticated = 0
+
+    async def _login(self):
         http_client = await self.start()
         async with http_client.request(
             self.HNAP_METHOD,
@@ -288,3 +307,7 @@ class AuthenticationError(ClientError):
 
 class MethodCallError(ClientError):
     pass
+
+
+class SessionRejectedError(MethodCallError):
+    """The device rejected an authenticated call; the login must be renewed."""

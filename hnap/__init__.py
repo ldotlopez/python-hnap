@@ -31,6 +31,7 @@ from .devices import (
 from .soapclient import (
     AuthenticationError,
     MethodCallError,
+    SessionRejectedError,
     SoapClient,
 )
 
@@ -44,6 +45,7 @@ __all__ = [
     "MethodCallError",
     "Motion",
     "Router",
+    "SessionRejectedError",
     "Siren",
     "SirenSound",
     "SoapClient",
