@@ -316,14 +316,30 @@ class Siren(Device):
             raise MethodCallError(f"Unable to stop. Response: {response}")
 
 
+_WATER_STATES = {"true": True, "false": False}
+
+
+def parse_water_state(response) -> bool:
+    """Return whether ``GetWaterDetectorState`` reports water.
+
+    Anything but ``IsWater`` ``true`` or ``false`` raises ``MethodCallError``:
+    a leak sensor must not read "dry" when its answer is not understood.
+    """
+    value = response.get("IsWater") if isinstance(response, dict) else None
+    if not isinstance(value, str) or value.lower() not in _WATER_STATES:
+        raise MethodCallError(f"Unexpected water detector state: IsWater={value!r}")
+    return _WATER_STATES[value.lower()]
+
+
 class Water(Device):
-    MODULE_TYPE = "check-module-types-for-water-detector"
+    """Water leak detector (DCH-S160; experimental, not tested on hardware)."""
+
+    MODULE_TYPE = "Environmental Sensor"
     DEVICE_TYPE = DeviceType.WATER
 
     @auth_required
-    async def is_active(self):
-        response = await self.call("GetWaterDetectorState")
-        return response.get("IsWater") == "true"
+    async def is_active(self) -> bool:
+        return parse_water_state(await self.call("GetWaterDetectorState"))
 
 
 _DEVICE_CLASSES = {
@@ -337,6 +353,7 @@ _DEVICE_CLASSES = {
 _DISCOVERY_TYPES = {
     "Audio Renderer": DeviceType.SIREN,
     "Camera": DeviceType.CAMERA,
+    "Environmental Sensor": DeviceType.WATER,
     "Motion Sensor": DeviceType.MOTION,
 }
 

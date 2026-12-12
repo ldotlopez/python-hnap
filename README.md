@@ -42,6 +42,17 @@ asyncio.run(main())
 configured on the device (`default_sound`, `volume` 0-100, `duration` in
 seconds, `supported_sounds`). Values the device omits are `None`.
 
+`Water.is_active()` reads `GetWaterDetectorState` on water leak detectors
+(DCH-S160, discovered by their `Environmental Sensor` module type). Support is
+experimental: it has not been tested on hardware yet. Any answer other than
+`IsWater` `true` or `false` raises `MethodCallError`, so an unexpected
+response never reads as "no water". To check a detector, call the action with
+the probe dry and then wet:
+
+```console
+HNAP_PASSWORD=<PIN> python -m hnap --hostname <device> call GetWaterDetectorState --param ModuleID 1
+```
+
 To use your own `aiohttp.ClientSession`, pass it to `SoapClient`. The session
 remains caller-owned and is closed by its context manager:
 
